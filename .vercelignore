@@ -1,0 +1,9 @@
+# Ignore files không cần thiết khi deploy
+index ver1.0.html
+index ver1.1.html
+start.sh
+HUONG_DAN_CHAY.md
+README.md
+.git
+.gitignore
+

@@ -1,0 +1,19 @@
+{
+  "name": "magic-christmas",
+  "version": "1.0.0",
+  "description": "Magic Christmas - Interactive 3D Christmas Tree with Hand Gesture Control",
+  "main": "index.html",
+  "scripts": {
+    "start": "python3 -m http.server 8000"
+  },
+  "keywords": [
+    "christmas",
+    "3d",
+    "threejs",
+    "mediapipe",
+    "hand-gesture"
+  ],
+  "author": "vandiep",
+  "license": "MIT"
+}
+

@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Magic Christmas - Final Clean</title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"
+      crossorigin="anonymous"
+    ></script>
+
+    <style>
+      body {
+        margin: 0;
+        overflow: hidden;
+        background-color: #000000;
+        font-family: "Segoe UI", sans-serif;
+      }
+      #canvas-container {
+        width: 100%;
+        height: 100vh;
+        display: block;
+      }
+
+      /* UI Center Vandiep */
+      #ui-layer {
+        position: absolute;
+        bottom: 30px;
+        width: 100%;
+        text-align: center;
+        pointer-events: none;
+        z-index: 100;
+      }
+
+      /* Guide text Vandiep */
+      .guide {
+        color: rgba(255, 255, 255, 0.6);
+        font-size: 13px;
+        margin-bottom: 20px;
+        text-shadow: 0 2px 4px black;
+      }
+
+      button {
+        pointer-events: auto;
+        cursor: pointer;
+        background: linear-gradient(to bottom, #d32f2f, #8b0000);
+        color: #fff;
+        border: 2px solid #ffd700;
+        padding: 15px 50px;
+        border-radius: 30px;
+        font-weight: 800;
+        font-size: 16px;
+        box-shadow: 0 0 30px rgba(255, 0, 0, 0.6);
+        animation: pulse 1.5s infinite;
+      }
+      @keyframes pulse {
+        0% {
+          transform: scale(1);
+        }
+        50% {
+          transform: scale(1.05);
+        }
+        100% {
+          transform: scale(1);
+        }
+      }
+
+      /* Camera Preview Vandiep */
+      #camera-preview {
+        position: absolute;
+        top: 15px;
+        right: 15px;
+        width: 120px;
+        height: 90px;
+        border: 2px solid rgba(255, 0, 0, 0.5);
+        transform: scaleX(-1);
+        opacity: 0.6;
+        border-radius: 8px;
+      }
+
+      /* Vandiep */
+      #copyright {
+        position: absolute;
+        bottom: 10px;
+        right: 15px;
+        color: rgba(255, 255, 255, 0.3);
+        font-size: 12px;
+        z-index: 100;
+        font-family: sans-serif;
+        pointer-events: none;
+        font-style: italic;
+      }
+
+      #error-log {
+        display: none;
+        position: absolute;
+        top: 0;
+        left: 0;
+        color: red;
+        background: rgba(0, 0, 0, 0.8);
+        z-index: 999;
+        padding: 10px;
+      }
+
+      /* ==========================================
+         RESPONSIVE - MOBILE
+         ========================================== */
+      @media screen and (max-width: 768px) {
+        /* UI Layer - điều chỉnh cho mobile */
+        #ui-layer {
+          bottom: 20px;
+          padding: 0 15px;
+        }
+
+        /* Guide text - nhỏ hơn cho mobile */
+        .guide {
+          font-size: 11px;
+          margin-bottom: 15px;
+          line-height: 1.4;
+        }
+
+        /* Button - nhỏ hơn và dễ touch hơn */
+        button {
+          padding: 12px 35px;
+          font-size: 14px;
+          border-width: 2px;
+          -webkit-tap-highlight-color: transparent;
+          touch-action: manipulation;
+        }
+
+        /* Camera preview - nhỏ hơn cho mobile */
+        #camera-preview {
+          top: 10px;
+          right: 10px;
+          width: 80px;
+          height: 60px;
+          border-width: 1.5px;
+        }
+
+        /* Copyright - nhỏ hơn */
+        #copyright {
+          bottom: 5px;
+          right: 10px;
+          font-size: 10px;
+        }
+
+        /* Error log - responsive */
+        #error-log {
+          font-size: 12px;
+          padding: 15px;
+          max-width: calc(100% - 20px);
+          margin: 10px;
+        }
+      }
+
+      /* Mobile nhỏ hơn (iPhone SE, etc) */
+      @media screen and (max-width: 480px) {
+        #ui-layer {
+          bottom: 15px;
+          padding: 0 10px;
+        }
+
+        .guide {
+          font-size: 10px;
+          margin-bottom: 12px;
+        }
+
+        button {
+          padding: 10px 30px;
+          font-size: 13px;
+        }
+
+        #camera-preview {
+          width: 70px;
+          height: 52px;
+        }
+
+        #copyright {
+          font-size: 9px;
+        }
+      }
+
+      /* Landscape mobile */
+      @media screen and (max-width: 768px) and (orientation: landscape) {
+        #ui-layer {
+          bottom: 10px;
+        }
+
+        .guide {
+          font-size: 10px;
+          margin-bottom: 10px;
+        }
+
+        button {
+          padding: 10px 30px;
+          font-size: 13px;
+        }
+
+        #camera-preview {
+          width: 70px;
+          height: 52px;
+        }
+      }
+
+      /* Touch device optimizations */
+      @media (hover: none) and (pointer: coarse) {
+        button {
+          -webkit-tap-highlight-color: rgba(255, 215, 0, 0.3);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="error-log"></div>
+
+    <!-- UI Vandiep -->
+    <div id="ui-layer">
+      <!-- Vandiep -->
+      <div class="guide">
+        🖐 <b>Open:</b> Explode &nbsp;|&nbsp; 🫶 <b>Heart:</b> Love &nbsp;|&nbsp;
+        ✊ <b>Fist:</b> Tree
+      </div>
+      <button id="btnStart" onclick="startSystem()">START MAGIC</button>
+    </div>
+
+    <!-- Vandiep -->
+    <div id="copyright">© by vandiep</div>
+
+    <div id="canvas-container"></div>
+    <video class="input_video" style="display: none"></video>
+    <canvas id="camera-preview"></canvas>
+
+    <script>
+      // ==========================================
+      // 1. RESOURCES CONFIG Vandiep
+      // ==========================================
+      const MUSIC_URL = "./audio.mp3";
+      let bgMusic = new Audio(MUSIC_URL);
+      bgMusic.loop = true;
+      bgMusic.volume = 1.0;
+
+      const loader = new THREE.TextureLoader();
+      // Sử dụng tất cả các ảnh thực tế có trong thư mục
+      const photoFiles = [
+        "./1.PNG",
+        "./2.PNG",
+        "./3.JPG",
+        "./4.PNG",
+        "./5.PNG",
+        "./6.PNG",
+        "./7.PNG",
+        "./8.PNG",
+        "./9.PNG",
+      ];
+      const photoTextures = [];
+      const photoAspectRatios = []; // Lưu tỷ lệ khung hình của từng ảnh
+
+      photoFiles.forEach((f, i) => {
+        photoTextures[i] = loader.load(
+          f,
+          // Callback khi load thành công
+          (texture) => {
+            // Đảm bảo texture hiển thị full ảnh, không bị crop
+            texture.flipY = true; // Giữ true để ảnh hiển thị đúng chiều
+            texture.wrapS = THREE.ClampToEdgeWrapping;
+            texture.wrapT = THREE.ClampToEdgeWrapping;
+            texture.minFilter = THREE.LinearFilter;
+            texture.magFilter = THREE.LinearFilter;
+
+            // Tính tỷ lệ khung hình thực tế của ảnh
+            const aspectRatio = texture.image.width / texture.image.height;
+            photoAspectRatios[i] = aspectRatio;
+
+            console.log(
+              `✅ Đã load ảnh: ${f} (${texture.image.width}x${
+                texture.image.height
+              }, tỷ lệ: ${aspectRatio.toFixed(2)})`
+            );
+          },
+          // Callback khi đang load
+          undefined,
+          // Callback khi lỗi
+          (error) => {
+            console.error(`❌ Lỗi load ảnh ${f}:`, error);
+            photoAspectRatios[i] = 1; // Mặc định tỷ lệ 1:1 nếu lỗi
+          }
+        );
+      });
+
+      function createCustomTexture(type) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 128;
+        canvas.height = 128;
+        const ctx = canvas.getContext("2d");
+        const cx = 64,
+          cy = 64;
+
+        if (type === "gold_glow") {
+          const grd = ctx.createRadialGradient(cx, cy, 0, cx, cy, 40);
+          grd.addColorStop(0, "#FFFFFF");
+          grd.addColorStop(0.2, "#FFFFE0");
+          grd.addColorStop(0.5, "#FFD700");
+          grd.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = grd;
+          ctx.fillRect(0, 0, 128, 128);
+        } else if (type === "red_light") {
+          const grd = ctx.createRadialGradient(cx, cy, 0, cx, cy, 50);
+          grd.addColorStop(0, "#FFAAAA");
+          grd.addColorStop(0.3, "#FF0000");
+          grd.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = grd;
+          ctx.fillRect(0, 0, 128, 128);
+        } else if (type === "gift_red") {
+          ctx.fillStyle = "#D32F2F";
+          ctx.fillRect(20, 20, 88, 88);
+          ctx.fillStyle = "#FFD700";
+          ctx.fillRect(54, 20, 20, 88);
+          ctx.fillRect(20, 54, 88, 20);
+          ctx.strokeStyle = "rgba(0,0,0,0.3)";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(20, 20, 88, 88);
+        }
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      const textures = {
+        gold: createCustomTexture("gold_glow"),
+        red: createCustomTexture("red_light"),
+        gift: createCustomTexture("gift_red"),
+      };
+
+      // ==========================================
+      // 2. SYSTEM CONFIG Vandiep
+      // ==========================================
+      // Hàm phát hiện mobile device (có thể cập nhật khi resize)
+      function getIsMobile() {
+        return window.innerWidth <= 768;
+      }
+      function getIsSmallMobile() {
+        return window.innerWidth <= 480;
+      }
+
+      function getConfig() {
+        const mobile = getIsMobile();
+        return {
+          goldCount: mobile ? 1500 : 2000, // Giảm số hạt trên mobile để tăng performance
+          redCount: mobile ? 200 : 300,
+          giftCount: mobile ? 100 : 150,
+          explodeRadius: mobile ? 50 : 65,
+          photoOrbitRadius: mobile ? 28 : 35, // Nhỏ hơn trên mobile
+          treeHeight: mobile ? 60 : 70,
+          treeBaseRadius: mobile ? 28 : 35,
+        };
+      }
+
+      let CONFIG = getConfig();
+
+      let scene, camera, renderer;
+      let groupGold, groupRed, groupGift;
+      let photoMeshes = [];
+      let titleMesh, starMesh, loveMesh;
+
+      let state = "TREE";
+      let selectedIndex = 0;
+      let handX = 0.5;
+
+      // ==========================================
+      // 3. THREE.JS SYSTEM Vandiep
+      // ==========================================
+      function init3D() {
+        const container = document.getElementById("canvas-container");
+        scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x000000, 0.002);
+
+        camera = new THREE.PerspectiveCamera(
+          60,
+          window.innerWidth / window.innerHeight,
+          0.1,
+          1000
+        );
+        // Điều chỉnh camera position cho mobile
+        const mobile = getIsMobile();
+        const smallMobile = getIsSmallMobile();
+        camera.position.z = mobile ? (smallMobile ? 90 : 95) : 100;
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        groupGold = createParticleSystem("gold", CONFIG.goldCount, 2.0);
+        groupRed = createParticleSystem("red", CONFIG.redCount, 3.5);
+        groupGift = createParticleSystem("gift", CONFIG.giftCount, 3.0);
+
+        createPhotos();
+        createDecorations();
+        animate();
+      }
+
+      function createParticleSystem(type, count, size) {
+        const pPositions = [];
+        const pExplodeTargets = [];
+        const pTreeTargets = [];
+        const pHeartTargets = [];
+        const sizes = [];
+        const phases = [];
+
+        for (let i = 0; i < count; i++) {
+          // --- TREE Vandiep ---
+          const h = Math.random() * CONFIG.treeHeight;
+          const y = h - CONFIG.treeHeight / 2;
+          let radiusRatio =
+            type === "gold"
+              ? Math.sqrt(Math.random())
+              : 0.9 + Math.random() * 0.1;
+          const maxR = (1 - h / CONFIG.treeHeight) * CONFIG.treeBaseRadius;
+          const r = maxR * radiusRatio;
+          const theta = Math.random() * Math.PI * 2;
+          pTreeTargets.push(r * Math.cos(theta), y, r * Math.sin(theta));
+
+          // --- EXPLODE Vandiep ---
+          const u = Math.random();
+          const v = Math.random();
+          const phi = Math.acos(2 * v - 1);
+          const lam = 2 * Math.PI * u;
+          let radMult = type === "gift" ? 1.2 : 1.0;
+          const rad = CONFIG.explodeRadius * Math.cbrt(Math.random()) * radMult;
+          pExplodeTargets.push(
+            rad * Math.sin(phi) * Math.cos(lam),
+            rad * Math.sin(phi) * Math.sin(lam),
+            rad * Math.cos(phi)
+          );
+
+          // --- SOFT HEART Vandiep ---
+          const tHeart = Math.random() * Math.PI * 2;
+          let hx = 16 * Math.pow(Math.sin(tHeart), 3);
+          let hy =
+            13 * Math.cos(tHeart) -
+            5 * Math.cos(2 * tHeart) -
+            2 * Math.cos(3 * tHeart) -
+            Math.cos(4 * tHeart);
+
+          const rFill = Math.pow(Math.random(), 0.3); // Soft fill Vandiep
+          hx *= rFill;
+          hy *= rFill;
+          let hz = (Math.random() - 0.5) * 8 * rFill;
+
+          const noise = 1.0;
+          hx += (Math.random() - 0.5) * noise;
+          hy += (Math.random() - 0.5) * noise;
+          hz += (Math.random() - 0.5) * noise;
+
+          const scaleH = 2.2;
+          pHeartTargets.push(hx * scaleH, hy * scaleH + 5, hz);
+
+          // --- INIT Vandiep ---
+          pPositions.push(
+            pTreeTargets[i * 3],
+            pTreeTargets[i * 3 + 1],
+            pTreeTargets[i * 3 + 2]
+          );
+          sizes.push(size);
+          phases.push(Math.random() * Math.PI * 2);
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute(
+          "position",
+          new THREE.Float32BufferAttribute(pPositions, 3)
+        );
+        geo.setAttribute("size", new THREE.Float32BufferAttribute(sizes, 1));
+
+        // Init colors Vandiep
+        const colors = new Float32Array(count * 3);
+        const baseColor = new THREE.Color();
+        if (type === "gold") baseColor.setHex(0xffd700);
+        else if (type === "red") baseColor.setHex(0xff0000);
+        else baseColor.setHex(0xffffff);
+
+        for (let i = 0; i < count; i++) {
+          colors[i * 3] = baseColor.r;
+          colors[i * 3 + 1] = baseColor.g;
+          colors[i * 3 + 2] = baseColor.b;
+        }
+        geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+
+        geo.userData = {
+          tree: pTreeTargets,
+          explode: pExplodeTargets,
+          heart: pHeartTargets,
+          phases: phases,
+          baseColor: baseColor,
+          baseSize: size,
+        };
+
+        const mat = new THREE.PointsMaterial({
+          size: size,
+          map: textures[type],
+          transparent: true,
+          opacity: 1.0,
+          vertexColors: true,
+          blending:
+            type === "gift" ? THREE.NormalBlending : THREE.AdditiveBlending,
+          depthWrite: false,
+          sizeAttenuation: true,
+        });
+
+        const points = new THREE.Points(geo, mat);
+        scene.add(points);
+        return points;
+      }
+
+      function createPhotos() {
+        // Điều chỉnh kích thước ảnh cho mobile
+        const mobile = getIsMobile();
+        const smallMobile = getIsSmallMobile();
+        const baseHeight = mobile ? (smallMobile ? 5 : 6) : 7.5;
+        const borderMat = new THREE.MeshBasicMaterial({ color: 0xffd700 });
+
+        // Tạo mesh cho tất cả các ảnh có sẵn
+        for (let i = 0; i < photoFiles.length; i++) {
+          // Tính toán kích thước dựa trên tỷ lệ thực tế của ảnh
+          const aspectRatio = photoAspectRatios[i] || 1; // Mặc định 1:1 nếu chưa load xong
+          const width = baseHeight * aspectRatio;
+          const height = baseHeight;
+
+          // Tạo geometry với tỷ lệ đúng của ảnh
+          const geo = new THREE.PlaneGeometry(width, height);
+          const borderWidth = width + 0.5;
+          const borderHeight = height + 0.5;
+          const borderGeo = new THREE.PlaneGeometry(borderWidth, borderHeight);
+
+          const mat = new THREE.MeshBasicMaterial({
+            map: photoTextures[i],
+            side: THREE.DoubleSide,
+            transparent: true,
+          });
+
+          const mesh = new THREE.Mesh(geo, mat);
+          const border = new THREE.Mesh(borderGeo, borderMat);
+          border.position.z = -0.1;
+          mesh.add(border);
+          mesh.visible = false;
+          mesh.scale.set(0, 0, 0);
+
+          // Lưu thông tin kích thước gốc để dùng sau
+          mesh.userData.originalWidth = width;
+          mesh.userData.originalHeight = height;
+          mesh.userData.aspectRatio = aspectRatio;
+
+          scene.add(mesh);
+          photoMeshes.push(mesh);
+        }
+      }
+
+      function createDecorations() {
+        // MERRY CHRISTMAS Vandiep
+        const canvas = document.createElement("canvas");
+        canvas.width = 1024;
+        canvas.height = 256;
+        const ctx = canvas.getContext("2d");
+        ctx.font = 'bold italic 90px "Times New Roman"';
+        ctx.fillStyle = "#FFD700";
+        ctx.textAlign = "center";
+        ctx.shadowColor = "#FF0000";
+        ctx.shadowBlur = 40;
+        ctx.fillText("MERRY CHRISTMAS", 512, 130);
+        const tex = new THREE.CanvasTexture(canvas);
+        const mat = new THREE.MeshBasicMaterial({
+          map: tex,
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+        });
+        // Điều chỉnh kích thước title cho mobile
+        const mobile = getIsMobile();
+        const smallMobile = getIsSmallMobile();
+        const titleWidth = mobile ? (smallMobile ? 45 : 50) : 60;
+        const titleHeight = mobile ? (smallMobile ? 11 : 12) : 15;
+        titleMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(titleWidth, titleHeight),
+          mat
+        );
+        titleMesh.position.set(0, mobile ? 40 : 50, 0);
+        scene.add(titleMesh);
+
+        // STAR Vandiep
+        const starCanvas = document.createElement("canvas");
+        starCanvas.width = 128;
+        starCanvas.height = 128;
+        const sCtx = starCanvas.getContext("2d");
+        sCtx.fillStyle = "#FFFF00";
+        sCtx.shadowColor = "#FFF";
+        sCtx.shadowBlur = 20;
+        sCtx.beginPath();
+        const cx = 64,
+          cy = 64,
+          outer = 50,
+          inner = 20;
+        for (let i = 0; i < 5; i++) {
+          sCtx.lineTo(
+            cx + Math.cos(((18 + i * 72) / 180) * Math.PI) * outer,
+            cy - Math.sin(((18 + i * 72) / 180) * Math.PI) * outer
+          );
+          sCtx.lineTo(
+            cx + Math.cos(((54 + i * 72) / 180) * Math.PI) * inner,
+            cy - Math.sin(((54 + i * 72) / 180) * Math.PI) * inner
+          );
+        }
+        sCtx.closePath();
+        sCtx.fill();
+        const starTex = new THREE.CanvasTexture(starCanvas);
+        const starMat = new THREE.MeshBasicMaterial({
+          map: starTex,
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+        });
+        starMesh = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), starMat);
+        starMesh.position.set(0, CONFIG.treeHeight / 2 + 2, 0);
+        scene.add(starMesh);
+
+        // I LOVE YOU TEXT Vandiep
+        const loveCanvas = document.createElement("canvas");
+        loveCanvas.width = 1024;
+        loveCanvas.height = 256;
+        const lCtx = loveCanvas.getContext("2d");
+        lCtx.font = 'bold 120px "Segoe UI", sans-serif';
+        lCtx.fillStyle = "#FF69B4";
+        lCtx.textAlign = "center";
+        lCtx.shadowColor = "#FF1493";
+        lCtx.shadowBlur = 40;
+        lCtx.fillText("I LOVE YOU ❤️", 512, 130);
+        const loveTex = new THREE.CanvasTexture(loveCanvas);
+        const loveMat = new THREE.MeshBasicMaterial({
+          map: loveTex,
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+        });
+        loveMesh = new THREE.Mesh(new THREE.PlaneGeometry(70, 18), loveMat);
+        loveMesh.position.set(0, 0, 20);
+        loveMesh.visible = false;
+        scene.add(loveMesh);
+      }
+
+      function updateParticleGroup(
+        group,
+        type,
+        targetState,
+        speed,
+        handRotY,
+        time
+      ) {
+        const positions = group.geometry.attributes.position.array;
+        const sizes = group.geometry.attributes.size.array;
+        const colors = group.geometry.attributes.color.array;
+        const phases = group.geometry.userData.phases;
+        const baseColor = group.geometry.userData.baseColor;
+        const baseSize = group.geometry.userData.baseSize;
+
+        const targetKey =
+          targetState === "TREE"
+            ? "tree"
+            : targetState === "HEART"
+            ? "heart"
+            : "explode";
+        const targets =
+          group.geometry.userData[
+            targetState === "PHOTO" ? "explode" : targetKey
+          ];
+
+        // 1. Vandiep
+        for (let i = 0; i < positions.length; i++) {
+          positions[i] += (targets[i] - positions[i]) * speed;
+        }
+        group.geometry.attributes.position.needsUpdate = true;
+
+        // 2. COLOR & SIZE Vandiep
+        const count = positions.length / 3;
+
+        if (targetState === "TREE") {
+          group.rotation.y += 0.003;
+
+          for (let i = 0; i < count; i++) {
+            sizes[i] = baseSize;
+            let brightness = 1.0;
+            if (type === "red") {
+              // RED
+              brightness = 0.5 + 0.5 * Math.sin(time * 3 + phases[i]);
+            } else if (type === "gold") {
+              // YELLOW
+              brightness = 0.8 + 0.4 * Math.sin(time * 10 + phases[i]);
+            }
+            colors[i * 3] = baseColor.r * brightness;
+            colors[i * 3 + 1] = baseColor.g * brightness;
+            colors[i * 3 + 2] = baseColor.b * brightness;
+          }
+          group.geometry.attributes.color.needsUpdate = true;
+          group.geometry.attributes.size.needsUpdate = true;
+        } else if (targetState === "HEART") {
+          group.rotation.y = 0;
+          const beatScale = 1 + Math.abs(Math.sin(time * 3)) * 0.15;
+          group.scale.set(beatScale, beatScale, beatScale);
+
+          // Vandiep
+          for (let i = 0; i < count; i++) {
+            colors[i * 3] = baseColor.r;
+            colors[i * 3 + 1] = baseColor.g;
+            colors[i * 3 + 2] = baseColor.b;
+            if (i % 3 === 0) sizes[i] = baseSize;
+            else sizes[i] = 0;
+          }
+          group.geometry.attributes.color.needsUpdate = true;
+          group.geometry.attributes.size.needsUpdate = true;
+        } else {
+          // EXPLODE
+          group.scale.set(1, 1, 1);
+          group.rotation.y += (handRotY - group.rotation.y) * 0.1;
+
+          // size, color
+          for (let i = 0; i < count; i++) {
+            sizes[i] = baseSize;
+            let brightness = 1.0;
+            if (type === "gold" || type === "red") {
+              brightness = 0.8 + 0.5 * Math.sin(time * 12 + phases[i]);
+            }
+            colors[i * 3] = baseColor.r * brightness;
+            colors[i * 3 + 1] = baseColor.g * brightness;
+            colors[i * 3 + 2] = baseColor.b * brightness;
+          }
+          group.geometry.attributes.size.needsUpdate = true;
+          group.geometry.attributes.color.needsUpdate = true;
+        }
+      }
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const time = Date.now() * 0.001;
+        const speed = 0.08;
+        const handRotY = (handX - 0.5) * 4.0;
+
+        updateParticleGroup(groupGold, "gold", state, speed, handRotY, time);
+        updateParticleGroup(groupRed, "red", state, speed, handRotY, time);
+        updateParticleGroup(groupGift, "gift", state, speed, handRotY, time);
+
+        photoMeshes.forEach((mesh, i) => {
+          if (
+            !mesh.material.map &&
+            photoTextures[i] &&
+            photoTextures[i].image
+          ) {
+            mesh.material.map = photoTextures[i];
+            mesh.material.needsUpdate = true;
+
+            // Cập nhật geometry nếu texture đã load xong với kích thước thực tế
+            if (photoTextures[i].image.width && photoTextures[i].image.height) {
+              const aspectRatio =
+                photoTextures[i].image.width / photoTextures[i].image.height;
+              if (mesh.userData.aspectRatio !== aspectRatio) {
+                // Cập nhật geometry với tỷ lệ đúng (responsive)
+                const mobile = getIsMobile();
+                const smallMobile = getIsSmallMobile();
+                const baseHeight = mobile ? (smallMobile ? 5 : 6) : 7.5;
+                const width = baseHeight * aspectRatio;
+                const height = baseHeight;
+
+                // Tạo geometry mới với kích thước đúng
+                mesh.geometry.dispose();
+                mesh.geometry = new THREE.PlaneGeometry(width, height);
+
+                // Cập nhật border
+                if (mesh.children.length > 0) {
+                  const border = mesh.children[0];
+                  border.geometry.dispose();
+                  border.geometry = new THREE.PlaneGeometry(
+                    width + 0.5,
+                    height + 0.5
+                  );
+                }
+
+                mesh.userData.aspectRatio = aspectRatio;
+                mesh.userData.originalWidth = width;
+                mesh.userData.originalHeight = height;
+              }
+            }
+          }
+        });
+
+        if (state === "TREE") {
+          titleMesh.visible = true;
+          starMesh.visible = true;
+          loveMesh.visible = false;
+          titleMesh.scale.lerp(new THREE.Vector3(1, 1, 1), 0.1);
+          starMesh.rotation.z -= 0.02;
+          starMesh.material.opacity = 0.7 + 0.3 * Math.sin(time * 5);
+          photoMeshes.forEach((m) => {
+            m.scale.lerp(new THREE.Vector3(0, 0, 0), 0.1);
+            m.visible = false;
+          });
+        } else if (state === "HEART") {
+          titleMesh.visible = false;
+          starMesh.visible = false;
+          loveMesh.visible = true;
+          photoMeshes.forEach((m) => {
+            m.visible = false;
+          });
+          const s = 1 + Math.abs(Math.sin(time * 3)) * 0.1;
+          loveMesh.scale.set(s, s, 1);
+        } else if (state === "EXPLODE") {
+          titleMesh.visible = false;
+          starMesh.visible = false;
+          loveMesh.visible = false;
+          const baseAngle = groupGold.rotation.y;
+          const angleStep = (Math.PI * 2) / photoMeshes.length;
+          let bestIdx = 0;
+          let maxZ = -999;
+          photoMeshes.forEach((mesh, i) => {
+            mesh.visible = true;
+            const angle = baseAngle + i * angleStep;
+            const x = Math.sin(angle) * CONFIG.photoOrbitRadius;
+            const z = Math.cos(angle) * CONFIG.photoOrbitRadius;
+            const y = Math.sin(time + i) * 4; // Tăng biên độ di chuyển lên xuống
+            mesh.position.lerp(new THREE.Vector3(x, y, z), 0.1);
+            mesh.lookAt(camera.position);
+
+            // Tính toán scale dựa trên vị trí để ảnh luôn nhìn rõ (responsive)
+            const distance = Math.sqrt(x * x + z * z);
+            const mobile = getIsMobile();
+            const smallMobile = getIsSmallMobile();
+            const baseScale = mobile ? (smallMobile ? 0.5 : 0.6) : 0.75;
+            const distanceScale =
+              1.0 + (distance / CONFIG.photoOrbitRadius) * 0.5;
+            const finalScale = baseScale * distanceScale;
+
+            if (z > 5) {
+              // Ảnh ở phía trước - scale lớn hơn để nhìn rõ
+              mesh.scale.lerp(
+                new THREE.Vector3(
+                  finalScale * 1.3,
+                  finalScale * 1.3,
+                  finalScale * 1.3
+                ),
+                0.1
+              );
+            } else {
+              // Ảnh ở phía sau - scale nhỏ hơn một chút nhưng vẫn rõ
+              mesh.scale.lerp(
+                new THREE.Vector3(
+                  finalScale * 0.9,
+                  finalScale * 0.9,
+                  finalScale * 0.9
+                ),
+                0.1
+              );
+            }
+
+            if (z > maxZ) {
+              maxZ = z;
+              bestIdx = i;
+            }
+          });
+          selectedIndex = bestIdx;
+        } else if (state === "PHOTO") {
+          loveMesh.visible = false;
+          photoMeshes.forEach((mesh, i) => {
+            if (i === selectedIndex) {
+              // Hiển thị ảnh full size ở giữa màn hình (responsive)
+              const mobile = getIsMobile();
+              const smallMobile = getIsSmallMobile();
+              const photoZ = mobile ? (smallMobile ? 40 : 45) : 50;
+              const photoScale = mobile ? (smallMobile ? 2.5 : 3) : 3.75;
+              mesh.position.lerp(new THREE.Vector3(0, 0, photoZ), 0.1);
+              // Scale (responsive)
+              mesh.scale.lerp(
+                new THREE.Vector3(photoScale, photoScale, photoScale),
+                0.1
+              );
+              mesh.lookAt(camera.position);
+              mesh.rotation.z = 0;
+            } else {
+              mesh.scale.lerp(new THREE.Vector3(0, 0, 0), 0.1);
+            }
+          });
+        }
+        renderer.render(scene, camera);
+      }
+
+      function showError(message) {
+        const errorLog = document.getElementById("error-log");
+        errorLog.style.display = "block";
+        errorLog.innerHTML = "<strong>⚠️ Lỗi:</strong> " + message;
+        errorLog.style.color = "#ff6b6b";
+        errorLog.style.background = "rgba(0, 0, 0, 0.9)";
+        errorLog.style.padding = "20px";
+        errorLog.style.borderRadius = "10px";
+        errorLog.style.maxWidth = "500px";
+        errorLog.style.margin = "20px";
+        console.error(message);
+      }
+
+      function startSystem() {
+        document.getElementById("btnStart").style.display = "none";
+        bgMusic.play().catch((e) => console.log(e));
+        init3D();
+
+        // Kiểm tra hỗ trợ webcam
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showError(
+            "Trình duyệt không hỗ trợ webcam hoặc bạn đang mở file trực tiếp.<br><br>" +
+              "⚠️ <strong>Vui lòng chạy qua HTTP server:</strong><br>" +
+              "1. Mở Terminal<br>" +
+              "2. Chạy: <code>python3 -m http.server 8000</code><br>" +
+              "3. Truy cập: <code>http://localhost:8000</code><br><br>" +
+              "Hoặc click vào file <code>start.sh</code> để tự động khởi động server."
+          );
+          return;
+        }
+
+        const video = document.getElementsByClassName("input_video")[0];
+        const canvas = document.getElementById("camera-preview");
+        const ctx = canvas.getContext("2d");
+
+        const hands = new Hands({
+          locateFile: (file) =>
+            `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`,
+        });
+        hands.setOptions({
+          maxNumHands: 2,
+          modelComplexity: 1,
+          minDetectionConfidence: 0.5,
+          minTrackingConfidence: 0.5,
+        });
+
+        hands.onResults((results) => {
+          ctx.clearRect(0, 0, 100, 75);
+          ctx.drawImage(results.image, 0, 0, 100, 75);
+
+          // --- Hand Logic - Kiểm tra theo thứ tự ưu tiên ---
+
+          // 1. Kiểm tra HEART (2 tay tạo hình tim) - ưu tiên cao nhất
+          // CHỈ kiểm tra khi THỰC SỰ có 2 tay và chúng ở 2 vị trí khác nhau
+          if (results.multiHandLandmarks.length === 2) {
+            const h1 = results.multiHandLandmarks[0];
+            const h2 = results.multiHandLandmarks[1];
+
+            // Kiểm tra khoảng cách giữa 2 cổ tay - phải ĐỦ XA để đảm bảo là 2 tay thật
+            // Tăng ngưỡng lên 0.3 để tránh nhầm lẫn khi 1 tay bị detect thành 2
+            const wristDist = Math.hypot(h1[0].x - h2[0].x, h1[0].y - h2[0].y);
+
+            // Kiểm tra thêm: 2 tay phải ở 2 bên khác nhau (trái/phải)
+            // Tính vị trí trung bình của mỗi tay
+            const h1CenterX = (h1[0].x + h1[9].x) / 2;
+            const h2CenterX = (h2[0].x + h2[9].x) / 2;
+            const horizontalSeparation = Math.abs(h1CenterX - h2CenterX);
+
+            // CHỈ phát hiện HEART khi:
+            // 1. Khoảng cách cổ tay > 0.3 (đủ xa để là 2 tay thật)
+            // 2. 2 tay ở 2 bên khác nhau (horizontal separation > 0.2)
+            // 3. Các ngón tay gần nhau
+            if (wristDist > 0.3 && horizontalSeparation > 0.2) {
+              // Khoảng cách giữa ngón trỏ của 2 tay
+              const distIndex = Math.hypot(
+                h1[8].x - h2[8].x,
+                h1[8].y - h2[8].y
+              );
+              // Khoảng cách giữa ngón cái của 2 tay
+              const distThumb = Math.hypot(
+                h1[4].x - h2[4].x,
+                h1[4].y - h2[4].y
+              );
+              // Nếu cả 2 ngón đều gần nhau → tạo hình tim
+              if (distIndex < 0.08 && distThumb < 0.08) {
+                state = "HEART";
+                return; // Dừng ngay, không kiểm tra tiếp
+              }
+            }
+            // Nếu không thỏa điều kiện → coi như 1 tay, tiếp tục kiểm tra logic 1 tay
+          }
+
+          // 2. Kiểm tra 1 tay
+          if (results.multiHandLandmarks.length > 0) {
+            const lm = results.multiHandLandmarks[0];
+            handX = lm[9].x; // Vị trí x của bàn tay để điều khiển xoay
+
+            // Các điểm ngón tay: 8=trỏ, 12=giữa, 16=nhẫn, 20=út
+            const tips = [8, 12, 16, 20];
+            const wrist = lm[0]; // Cổ tay
+
+            // Tính khoảng cách trung bình từ các đầu ngón tay đến cổ tay
+            let openDist = 0;
+            tips.forEach(
+              (i) =>
+                (openDist += Math.hypot(lm[i].x - wrist.x, lm[i].y - wrist.y))
+            );
+            const avgDist = openDist / 4;
+
+            // Khoảng cách giữa ngón cái (4) và ngón trỏ (8) - để phát hiện PINCH
+            const pinchDist = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y);
+
+            // 2a. Kiểm tra PINCH (ngón cái và ngón trỏ chạm nhau) - ưu tiên cao
+            if (pinchDist < 0.04) {
+              state = "PHOTO";
+            }
+            // 2b. Kiểm tra FIST (nắm tay - các ngón tay gần cổ tay)
+            else if (avgDist < 0.2) {
+              state = "TREE";
+            }
+            // 2c. Mặc định: EXPLODE (xòe tay)
+            else {
+              state = "EXPLODE";
+            }
+          }
+          // 3. Không có tay nào → về TREE
+          else {
+            state = "TREE";
+          }
+        });
+
+        try {
+          // Điều chỉnh camera resolution cho mobile (nhỏ hơn để tăng performance)
+          const mobile = getIsMobile();
+          const cameraWidth = mobile ? 240 : 320;
+          const cameraHeight = mobile ? 180 : 240;
+
+          const cameraUtils = new Camera(video, {
+            onFrame: async () => {
+              await hands.send({ image: video });
+            },
+            width: cameraWidth,
+            height: cameraHeight,
+            onError: (error) => {
+              showError(
+                "Không thể truy cập webcam.<br><br>" +
+                  "Vui lòng:<br>" +
+                  "1. Cho phép trình duyệt truy cập webcam<br>" +
+                  "2. Kiểm tra webcam đã được kết nối<br>" +
+                  "3. Đảm bảo bạn đang chạy qua HTTP server (localhost)"
+              );
+              console.error("Camera error:", error);
+            },
+          });
+          cameraUtils.start();
+        } catch (error) {
+          showError(
+            "Lỗi khởi động camera: " +
+              error.message +
+              "<br><br>" +
+              "Vui lòng đảm bảo bạn đang chạy qua HTTP server (localhost:8000)"
+          );
+          console.error("Camera initialization error:", error);
+        }
+      }
+
+      window.addEventListener("resize", () => {
+        if (camera) {
+          // Cập nhật lại CONFIG khi resize
+          CONFIG = getConfig();
+
+          // Cập nhật camera aspect và position
+          const mobile = getIsMobile();
+          const smallMobile = getIsSmallMobile();
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.position.z = mobile ? (smallMobile ? 90 : 95) : 100;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+      });
+    </script>
+  </body>
+</html>
